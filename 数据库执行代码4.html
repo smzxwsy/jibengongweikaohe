@@ -1,0 +1,449 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>基本公卫绩效评估系统 - 密码保护版</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        /* 样式保持一致，增加密码弹窗样式 */
+        * { box-sizing: border-box; }
+        body { background: #f0f2f5; font-family: 'Segoe UI', Roboto, sans-serif; margin: 0; padding: 20px; color: #1a1a2e; }
+        .container { max-width: 1480px; margin: 0 auto; background: #ffffff; border-radius: 24px; padding: 24px 28px 32px; box-shadow: 0 8px 30px rgba(0,0,0,0.08); }
+        h1 { font-size: 1.8rem; margin: 0 0 0.2rem 0; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; color: #0b3b5f; }
+        h1 small { font-size: 0.8rem; background: #e8f0fe; padding: 5px 14px; border-radius: 60px; font-weight: normal; color: #0f5b8c; }
+        .subhead { border-left: 4px solid #2c7da0; padding-left: 16px; margin: 12px 0 24px 0; display: flex; flex-wrap: wrap; justify-content: space-between; color: #2c3e50; font-weight: 500; }
+        .score-summary { background: #eef2fa; border-radius: 20px; padding: 18px 24px; margin-bottom: 28px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; border: 1px solid #d4e0ec; }
+        .total-card { background: #0b3b5f; color: white; padding: 12px 28px; border-radius: 48px; font-weight: bold; font-size: 2rem; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .total-card span { font-size: 1rem; font-weight: normal; margin-right: 8px; }
+        .legend { background: white; padding: 8px 20px; border-radius: 40px; font-size: 0.8rem; display: flex; gap: 24px; flex-wrap: wrap; color: #2c3e50; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        .online-badge { background: #10b981; color: white; padding: 4px 12px; border-radius: 30px; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+        .offline-badge { background: #f97316; color: white; padding: 4px 12px; border-radius: 30px; font-size: 0.75rem; font-weight: 500; }
+        .section { margin-bottom: 28px; border-radius: 20px; background: #fff; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+        .section-header { background: #f8fafc; padding: 14px 20px; font-weight: 700; font-size: 1.2rem; border-bottom: 2px solid #dce5ef; display: flex; justify-content: space-between; color: #0b3b5f; }
+        .items-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        .items-table th { text-align: left; background: #f1f5f9; padding: 12px 16px; font-weight: 600; color: #1e4a76; border-bottom: 1px solid #e2e8f0; }
+        .items-table td { padding: 12px 16px; border-bottom: 1px solid #edf2f7; vertical-align: middle; color: #1e293b; }
+        .deduct-control { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .point-input-group { display: inline-flex; align-items: center; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 32px; padding: 4px 12px; gap: 8px; }
+        .point-input-group input { width: 85px; border: none; background: transparent; font-weight: 600; text-align: center; font-size: 0.9rem; outline: none; color: #0f3b5c; }
+        .range-slider { width: 140px; cursor: pointer; accent-color: #2c7da0; }
+        .badge-detail { font-size: 0.7rem; color: #54708f; line-height: 1.4; }
+        .btn-reset, .btn-export { background: white; border: 1px solid #cbd5e1; padding: 8px 24px; border-radius: 40px; cursor: pointer; font-weight: 600; margin-left: 10px; transition: all 0.2s; color: #1e4a76; }
+        .btn-reset:hover, .btn-export:hover { background: #eef2ff; border-color: #2c7da0; color: #0b3b5f; }
+        footer { margin-top: 32px; text-align: center; font-size: 0.75rem; color: #6c86a3; border-top: 1px solid #e2edf2; padding-top: 20px; }
+        .editable-field { cursor: text; border-bottom: 1px dashed #7c9bc0; display: inline-block; min-width: 140px; padding: 0 6px; color: #0f3b5c; font-weight: 500; }
+        .login-panel { background: #f8fafc; border-radius: 20px; padding: 16px 24px; margin-bottom: 24px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; border: 1px solid #dce7f0; }
+        .login-input { padding: 8px 18px; border-radius: 40px; border: 1px solid #cbd5e1; font-size: 0.9rem; width: 200px; outline: none; }
+        .login-input:focus { border-color: #2c7da0; box-shadow: 0 0 0 2px rgba(44,125,160,0.2); }
+        button { background: #2c7da0; color: white; border: none; padding: 8px 24px; border-radius: 40px; cursor: pointer; font-weight: 600; transition: background 0.2s; }
+        button:hover { background: #1e5a78; }
+        .sync-status { font-size: 0.8rem; color: #2c7da0; font-weight: 500; }
+        .user-info { display: flex; align-items: center; gap: 12px; font-weight: 500; color: #0f3b5c; }
+        
+        /* 密码弹窗样式 */
+        .password-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        .password-modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 24px;
+            width: 350px;
+            text-align: center;
+            box-shadow: 0 20px 35px rgba(0,0,0,0.2);
+        }
+        .password-modal-content h3 {
+            margin: 0 0 15px 0;
+            color: #0b3b5f;
+        }
+        .password-modal-content input {
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            border: 1px solid #cbd5e1;
+            border-radius: 40px;
+            font-size: 1rem;
+            text-align: center;
+        }
+        .password-modal-content button {
+            width: 100%;
+            margin-top: 10px;
+        }
+        .error-msg {
+            color: #e74c3c;
+            font-size: 0.8rem;
+            margin-top: 10px;
+        }
+        @media (max-width: 780px) { 
+            .items-table th, .items-table td { padding: 10px 8px; } 
+            .range-slider { width: 100px; }
+        }
+    </style>
+</head>
+<body>
+<div class="container" id="mainContent" style="display: none;">
+    <!-- 正常内容，初始隐藏 -->
+    <div class="login-panel" id="authPanel">
+        <div id="authState"><span>🔐 多人协同模式 · 需要登录标识</span></div>
+        <div id="authButtons">
+            <input type="text" id="loginEmail" placeholder="输入您的姓名或邮箱" class="login-input">
+            <button id="loginBtn">进入协同空间</button>
+        </div>
+        <div class="sync-status" id="syncStatus">⚡ 待登录</div>
+    </div>
+
+    <h1>📋 基本公共卫生服务绩效评估系统 <small>Supabase实时协同版 · 多人同时编辑</small></h1>
+    <div class="subhead">
+        <div>🏥 检查单位：<span id="orgNameDisplay" class="editable-field" contenteditable="true">__________</span></div>
+        <div>📅 检查日期：<span id="dateDisplay" class="editable-field" contenteditable="true">__________</span></div>
+        <div><span id="onlineIndicator" class="offline-badge">⚪ 未连接</span></div>
+    </div>
+
+    <div class="score-summary">
+        <div><strong>⚙️ 实时协同扣分表</strong><br><span class="badge-detail">📡 任何修改自动同步到云端，多人实时更新</span></div>
+        <div class="total-card"><span>考核总分</span> <span id="totalScoreValue">100.00</span> <span style="font-size:1rem;">分</span></div>
+        <div class="legend"><span>✏️ 调整扣分值 → 自动保存 → 全员同步</span><span>🔄 其他用户编辑实时可见</span></div>
+    </div>
+
+    <div style="display: flex; justify-content: flex-end; gap: 12px; margin-bottom: 20px;">
+        <button class="btn-reset" id="resetAllBtn">⟳ 重置所有扣分为0</button>
+        <button class="btn-export" id="exportExcelBtn">📎 导出 CSV</button>
+        <button class="btn-export" id="exportJsonBtn">📄 导出 JSON</button>
+    </div>
+
+    <div id="assessmentRoot"></div>
+    <footer>⚕️ 基于 Supabase 实时数据库 | 所有扣分项实时同步，支持多用户协同评估</footer>
+</div>
+
+<script>
+    // ======================= 系统密码配置 =======================
+    // 🔐 请修改为您自己的密码
+    const SYSTEM_PASSWORD = 'admin123';     // ⚠️ 修改这里：设置您的系统密码
+    const SYSTEM_PASSWORD_HINT = '请输入系统访问密码';  // 提示信息
+    
+    // ======================= SUPABASE 配置 =======================
+    const SUPABASE_URL = 'https://hwpxragyxsltmurajntu.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_BcUYAfIsIJXmDRj4iGjkng_JwxVNlOS';
+    
+    let supabaseClient = null;
+    let currentUser = { id: 'anonymous', email: '访客' };
+    let isOnline = false;
+    let deductionItems = [];
+    let realtimeSubscription = null;
+    let isPasswordVerified = false;
+
+    // ======================= 密码验证弹窗 =======================
+    function showPasswordModal() {
+        const modal = document.createElement('div');
+        modal.className = 'password-modal';
+        modal.innerHTML = `
+            <div class="password-modal-content">
+                <h3>🔐 系统安全验证</h3>
+                <p style="color:#666;font-size:14px;">${SYSTEM_PASSWORD_HINT}</p>
+                <input type="password" id="systemPasswordInput" placeholder="请输入密码" autofocus>
+                <button id="passwordSubmitBtn">验证登录</button>
+                <div id="passwordError" class="error-msg"></div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+        
+        const input = modal.querySelector('#systemPasswordInput');
+        const submitBtn = modal.querySelector('#passwordSubmitBtn');
+        const errorDiv = modal.querySelector('#passwordError');
+        
+        const verify = () => {
+            if (input.value === SYSTEM_PASSWORD) {
+                isPasswordVerified = true;
+                modal.remove();
+                document.getElementById('mainContent').style.display = 'block';
+                initSystem();
+            } else {
+                errorDiv.textContent = '❌ 密码错误，请重试';
+                input.value = '';
+                input.focus();
+            }
+        };
+        
+        submitBtn.addEventListener('click', verify);
+        input.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') verify();
+        });
+        
+        // 聚焦输入框
+        setTimeout(() => input.focus(), 100);
+    }
+    
+    function buildItemDefinitions() {
+        const items = [];
+        function add(cat, ind, detail, def, maxVal) {
+            items.push({ 
+                id: `d_${items.length}`, 
+                category: cat, 
+                indicator: ind, 
+                detail: detail, 
+                defaultPoints: def, 
+                currentPoints: def, 
+                maxSuggested: maxVal 
+            });
+        }
+        add("1.组织管理", "1.1.1 制度建设缺失", "实施方案/管理制度/绩效挂钩缺一项", 0, 0.5);
+        add("1.组织管理", "1.1.2 组织管理不健全", "缺领导小组/团队/职责分工", 0, 0.2);
+        add("1.组织管理", "1.1.3 分工协作落实不到位", "缺文件/日常资料/花名册", 0, 0.3);
+        add("1.组织管理", "1.1.4 数据异常或报送不及时", "数据波动/报表迟报", 0, 0.5);
+        add("1.组织管理", "1.2.1 对村医绩效考核缺失", "缺考核制度/过程/结果应用", 0, 1.0);
+        add("1.组织管理", "1.2.2 考核结果未挂钩经费", "未与补助挂钩不得分", 0, 1.0);
+        add("1.组织管理", "1.3.1 慢病培训不达标", "高血压/糖尿病培训率<95%", 0, 1.0);
+        add("1.组织管理", "1.3.2 人员培训缺项", "培训缺项或资料不全", 0, 1.0);
+        add("1.组织管理", "1.3.3 问题整改缺漏", "缺整改报告/方案", 0, 0.5);
+        add("2.资金管理", "2.1.1 村卫生室补助不到位", "预拨/结算不到位", 0, 0.5);
+        add("2.资金管理", "2.2.2 资金违规/滞留", "违规使用或未使用完", 0, 1.0);
+        add("2.资金管理", "2.2.3 专项核算不规范", "核算错误/会计不清", 0, 0.5);
+        add("3.项目执行", "3.1.1 居民电子档案不真实", "抽查不真实每份扣分", 0, 2.0);
+        add("3.项目执行", "3.1.2 档案知晓率不足", "知晓率未达100%", 0, 0.5);
+        add("3.项目执行", "3.2.1 健康教育计划/总结缺失", "缺计划/总结", 0, 0.4);
+        add("3.项目执行", "3.2.2 印刷/音像/宣传栏不规范", "资料/宣传不规范", 0, 2.0);
+        add("3.项目执行", "3.2.2 健康讲座/咨询不足", "讲座/咨询次数不足", 0, 2.3);
+        add("3.项目执行", "3.3.1 免疫规划接种率未达标", "接种率<95%每剂次扣减", 0, 4.0);
+        add("3.项目执行", "3.3.2 疫苗及注射器管理不规范", "冷链/登记/注射器不符", 0, 0.5);
+        add("3.项目执行", "3.3.3 接种信息管理差", "身份证/追溯码/重卡问题", 0, 1.0);
+        add("3.项目执行", "3.4.1 儿童健康管理率不足", "管理率低于标准", 0, 1.5);
+        add("3.项目执行", "3.4.2 3岁以下系统管理率不足", "管理率<85%", 0, 1.5);
+        add("3.项目执行", "3.4.3 眼保健视力检查覆盖率不足", "覆盖率<90%", 0, 1.5);
+        add("3.项目执行", "3.5.1 产后访视率不达标", "访视率不足+不规范档案", 0, 2.0);
+        add("3.项目执行", "3.5.2 孕产妇系统管理率不足", "系统管理率<90%", 0, 2.0);
+        add("3.项目执行", "3.6.1 老年人健康管理质量缺陷", "不真实/空号/漏项等", 0, 8.0);
+        add("3.项目执行", "3.7.1 高血压管理任务完成率不足", "任务完成率低", 0, 2.0);
+        add("3.项目执行", "3.7.2 高血压规范管理缺陷", "规范率低+不真实档案", 0, 4.0);
+        add("3.项目执行", "3.7.3 血压控制率不达标", "控制率<62%", 0, 1.0);
+        add("3.项目执行", "3.8.1 糖尿病管理任务完成率不足", "完成率不足", 0, 2.0);
+        add("3.项目执行", "3.8.2 糖尿病规范管理缺陷", "规范率不足+不真实", 0, 4.0);
+        add("3.项目执行", "3.8.3 血糖控制率不达标", "控制率<62%", 0, 1.0);
+        add("3.项目执行", "3.9.1 慢阻肺管理任务完成率不足", "完成率不足", 0, 1.5);
+        add("3.项目执行", "3.9.2 慢阻肺规范管理不足", "规范率<80%", 0, 2.5);
+        add("3.项目执行", "3.10.1 严重精神障碍综合管理低", "指标低于平均", 0, 3.0);
+        add("3.项目执行", "3.10.2 精障体检率不达标", "体检率不足", 0, 1.0);
+        add("3.项目执行", "3.11.1 传染病报告不及时/漏报", "漏报/迟报", 0, 1.0);
+        add("3.项目执行", "3.11.2 传染病报告卡质量差", "完整/准确率低", 0, 1.0);
+        add("3.项目执行", "3.12.1 协管工作基础及巡查不足", "制度/人员缺陷", 0, 2.0);
+        add("3.项目执行", "3.12.2 信息报告率问题", "报告率低", 0, 1.0);
+        add("3.项目执行", "3.13.1 老年人中医药管理率低", "管理率<75%", 0, 2.0);
+        add("3.项目执行", "3.13.2 中医药服务合格率低", "合格率<90%", 0, 1.0);
+        add("3.项目执行", "3.13.3 儿童中医药服务率低", "服务率<85%", 0, 1.0);
+        add("3.项目执行", "3.14.1 肺结核管理率低", "管理率<90%", 0, 1.0);
+        add("3.项目执行", "3.14.2 肺结核规范管理率低", "规范率<90%", 0, 1.0);
+        add("3.项目执行", "3.14.3 规则服药率低", "服药率<90%", 0, 1.0);
+        add("3.项目执行", "3.2.2 个体化健康教育缺失", "缺个体化指导记录", 0, 0.3);
+        add("3.项目执行", "3.3.4 AEFI监测不达标", "异常反应报告率不达标", 0, 0.5);
+        add("4.项目执行效果", "4.1.1 居民知晓率不足", "知晓率<80%", 0, 2.0);
+        add("4.项目执行效果", "4.1.1 居民满意度不足", "满意度<80%", 0, 2.0);
+        add("5.家庭医生签约", "5.1.1 常住人口签约覆盖率不足", "签约率<47%", 0, 2.0);
+        add("5.家庭医生签约", "5.1.1 重点人群签约覆盖率不足", "重点人群<85%", 0, 1.0);
+        add("5.家庭医生签约", "5.1.2 签约服务居民知晓率低", "知晓率不足", 0, 3.0);
+        add("5.家庭医生签约", "5.1.2 健康帮扶对象签约率不足", "帮扶对象签约不足", 0, 1.0);
+        return items;
+    }
+
+    function initSupabase() {
+        try {
+            supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+            return true;
+        } catch(e) { 
+            console.error('Supabase初始化失败:', e); 
+            return false; 
+        }
+    }
+
+    function renderAssessment() {
+        const grouped = {};
+        deductionItems.forEach(item => {
+            if (!grouped[item.category]) grouped[item.category] = [];
+            grouped[item.category].push(item);
+        });
+        let html = '';
+        for (let [category, items] of Object.entries(grouped)) {
+            html += `<div class="section"><div class="section-header"><span>📌 ${category}</span><span class="badge-detail">${items.length}项扣分点</span></div>`;
+            html += `<table class="items-table"><thead><th style="width:28%">指标 / 扣分项</th><th style="width:42%">考核细则与扣分依据</th><th style="width:30%">实际扣分值 (0=无扣分)</th></thead><tbody>`;
+            items.forEach(item => {
+                html += `<tr data-id="${item.id}">
+                    <td><strong style="color:#1e466e;">${item.indicator}</strong><br><span class="badge-detail">${item.detail.substring(0,70)}</span></td>
+                    <td class="badge-detail" style="color:#334155;">${item.detail} ${item.maxSuggested ? `<span style="background:#eef2ff;padding:2px 6px;border-radius:16px;margin-left:6px;">上限${item.maxSuggested}分</span>` : ''}</td>
+                    <td>
+                        <div class="deduct-control">
+                            <div class="point-input-group">
+                                <input type="number" step="0.1" class="points-input" data-id="${item.id}" value="${item.currentPoints.toFixed(1)}" style="width:85px;">
+                                <span>分</span>
+                            </div>
+                            <input type="range" class="range-slider" data-id="${item.id}" min="0" max="${item.maxSuggested || 10}" step="0.1" value="${item.currentPoints}">
+                        </div>
+                    </td>
+                　　`;
+            });
+            html += `</tbody></table></div>`;
+        }
+        document.getElementById('assessmentRoot').innerHTML = html;
+        attachEvents();
+        updateTotal();
+    }
+
+    function attachEvents() {
+        document.querySelectorAll('.points-input').forEach(input => {
+            input.addEventListener('change', async (e) => {
+                const id = input.dataset.id;
+                let newVal = parseFloat(input.value) || 0;
+                newVal = Math.max(0, newVal);
+                const item = deductionItems.find(i => i.id === id);
+                if (item) {
+                    item.currentPoints = newVal;
+                    if (isOnline && supabaseClient) await updateSingleItem(id, newVal);
+                    const slider = document.querySelector(`.range-slider[data-id="${id}"]`);
+                    if (slider) slider.value = newVal;
+                    updateTotal();
+                }
+            });
+        });
+        document.querySelectorAll('.range-slider').forEach(slider => {
+            slider.addEventListener('input', async (e) => {
+                const id = slider.dataset.id;
+                let newVal = parseFloat(slider.value);
+                const item = deductionItems.find(i => i.id === id);
+                if (item) {
+                    item.currentPoints = newVal;
+                    const numInput = document.querySelector(`.points-input[data-id="${id}"]`);
+                    if (numInput) numInput.value = newVal.toFixed(1);
+                    if (isOnline && supabaseClient) await updateSingleItem(id, newVal);
+                    updateTotal();
+                }
+            });
+        });
+    }
+
+    function updateTotal() {
+        let totalDeduction = deductionItems.reduce((sum, i) => sum + (i.currentPoints || 0), 0);
+        let finalScore = Math.max(0, 100 - totalDeduction);
+        document.getElementById('totalScoreValue').innerText = finalScore.toFixed(2);
+    }
+
+    async function updateSingleItem(itemId, points) {
+        if (!supabaseClient || !isOnline) return;
+        const org = document.getElementById('orgNameDisplay').innerText;
+        const date = document.getElementById('dateDisplay').innerText;
+        await supabaseClient.from('assessments').update({ points, updated_at: new Date(), updated_by: currentUser.email }).eq('item_id', itemId).eq('org_name', org).eq('assessment_date', date);
+    }
+
+    async function loadRemoteData() {
+        if (!supabaseClient) return false;
+        const org = document.getElementById('orgNameDisplay').innerText;
+        const date = document.getElementById('dateDisplay').innerText;
+        const { data, error } = await supabaseClient.from('assessments').select('*').eq('org_name', org).eq('assessment_date', date);
+        if (error) { 
+            console.error('加载失败:', error); 
+            return false; 
+        }
+        if (data && data.length > 0) {
+            for (let record of data) {
+                const item = deductionItems.find(i => i.id === record.item_id);
+                if (item) item.currentPoints = parseFloat(record.points) || 0;
+            }
+        } else {
+            const inserts = deductionItems.map(item => ({ item_id: item.id, points: 0, org_name: org, assessment_date: date, updated_by: currentUser.email }));
+            await supabaseClient.from('assessments').insert(inserts);
+        }
+        setupSubscription(org, date);
+        return true;
+    }
+
+    function setupSubscription(org, date) {
+        if (realtimeSubscription) realtimeSubscription.unsubscribe();
+        if (!supabaseClient) return;
+        realtimeSubscription = supabaseClient.channel('assessments_sync').on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'assessments', filter: `org_name=eq.${org}` }, (payload) => {
+            const record = payload.new;
+            if (record && record.item_id && record.assessment_date === date) {
+                const item = deductionItems.find(i => i.id === record.item_id);
+                if (item && item.currentPoints !== parseFloat(record.points)) {
+                    item.currentPoints = parseFloat(record.points);
+                    renderAssessment();
+                }
+            }
+        }).subscribe();
+    }
+
+    async function resetAllToZero() {
+        for (let item of deductionItems) {
+            item.currentPoints = 0;
+            if (isOnline && supabaseClient) await updateSingleItem(item.id, 0);
+        }
+        renderAssessment();
+    }
+
+    async function handleLogin() {
+        const email = document.getElementById('loginEmail').value.trim();
+        if (!email) { alert('请输入您的姓名或邮箱'); return; }
+        if (!initSupabase()) { alert('Supabase配置错误，请检查URL和Key'); return; }
+        currentUser = { id: email, email: email };
+        isOnline = true;
+        document.getElementById('authState').innerHTML = `<div class="user-info">👤 ${email} <span style="font-size:12px;background:#e0f2fe;padding:2px 10px;border-radius:20px;">协同编辑中</span></div>`;
+        document.getElementById('authButtons').innerHTML = `<button id="logoutBtn" style="background:#e9ecef;color:#2c3e50;">切换账号</button>`;
+        document.getElementById('logoutBtn')?.addEventListener('click', () => location.reload());
+        document.getElementById('syncStatus').innerHTML = '🔄 加载考核数据...';
+        document.getElementById('onlineIndicator').innerHTML = '🟢 在线协同';
+        document.getElementById('onlineIndicator').className = 'online-badge';
+        await loadRemoteData();
+        renderAssessment();
+        document.getElementById('syncStatus').innerHTML = '✅ 实时协同已启动';
+    }
+
+    function exportToCSV() {
+        const org = document.getElementById('orgNameDisplay').innerText;
+        const date = document.getElementById('dateDisplay').innerText;
+        let rows = [["指标分类","指标名称","扣分细则","扣分值"]];
+        deductionItems.forEach(i => rows.push([i.category, i.indicator, i.detail, i.currentPoints]));
+        const total = deductionItems.reduce((s,i)=>s+i.currentPoints,0);
+        rows.push(["","","总扣分", total], ["","","考核总分", Math.max(0,100-total)]);
+        const csv = rows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\n");
+        const blob = new Blob(["\uFEFF" + csv], {type:"text/csv"});
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `公卫考核_${org}_${date}.csv`;
+        link.click();
+        URL.revokeObjectURL(link.href);
+    }
+
+    function exportToJSON() {
+        const org = document.getElementById('orgNameDisplay').innerText;
+        const date = document.getElementById('dateDisplay').innerText;
+        const total = deductionItems.reduce((s,i)=>s+i.currentPoints,0);
+        const report = { examination_unit: org, examination_date: date, total_deduction: total, final_score: Math.max(0,100-total), items: deductionItems.map(i => ({ category: i.category, indicator: i.indicator, detail: i.detail, points_deducted: i.currentPoints })) };
+        const blob = new Blob([JSON.stringify(report, null, 2)], {type:"application/json"});
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `考核报告_${org}_${date}.json`;
+        link.click();
+        URL.revokeObjectURL(link.href);
+    }
+
+    function initSystem() {
+        deductionItems = buildItemDefinitions();
+        document.getElementById('orgNameDisplay').addEventListener('blur', () => { if(isOnline) loadRemoteData().then(()=>renderAssessment()); });
+        document.getElementById('dateDisplay').addEventListener('blur', () => { if(isOnline) loadRemoteData().then(()=>renderAssessment()); });
+        document.getElementById('resetAllBtn').addEventListener('click', resetAllToZero);
+        document.getElementById('exportExcelBtn').addEventListener('click', exportToCSV);
+        document.getElementById('exportJsonBtn').addEventListener('click', exportToJSON);
+        document.getElementById('loginBtn').addEventListener('click', handleLogin);
+        renderAssessment();
+    }
+
+    // 启动密码验证
+    showPasswordModal();
+</script>
+</body>
+</html>
